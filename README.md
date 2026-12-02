@@ -10,9 +10,19 @@ For plain European calls and puts an exact formula exists (Black-Scholes). This 
 
 ## Method
 
-- Terminal price from geometric Brownian motion in one step: S_T = S0 * exp((r - sigma^2/2) T + sigma sqrt(T) Z), with Z from Box-Muller.
-- Premium = exp(-rT) * average payoff, with a standard error from the sum and sum of squares of the payoffs.
-- Validation: the simulated premium must lie within 3 standard errors of Black-Scholes, and satisfy put-call parity.
+Terminal price from geometric Brownian motion in one step, where $Z$ is a standard normal draw:
+
+$$S_T = S_0 \exp\!\left(\left(r - \tfrac{\sigma^2}{2}\right)T + \sigma\sqrt{T}\,Z\right)$$
+
+$Z$ comes from two uniform draws $U_1, U_2$ by Box-Muller:
+
+$$Z = \sqrt{-2\ln U_1}\;\cos(2\pi U_2)$$
+
+Payoffs are $\max(S_T-K,0)$ for a call and $\max(K-S_T,0)$ for a put. The premium is the discounted average payoff over $N$ paths, with a standard error built from the sum and sum of squares of the payoffs $x_i$:
+
+$$\text{premium} = e^{-rT}\,\frac{1}{N}\sum_{i=1}^{N} x_i, \qquad \mathrm{SE} = e^{-rT}\sqrt{\frac{\overline{x^2}-\bar{x}^{\,2}}{N}}$$
+
+- Validation: the simulated premium must lie within 3 standard errors of Black-Scholes and satisfy put-call parity.
 - OpenMP: paths are cut into fixed blocks of 1,024. Each block has its own seed and its own partial sums, combined in a fixed order, so the result is identical at any thread count.
 - Scaling study (speedup and efficiency) on my laptop (10 cores) and on USC CARC.
 - Next: Asian options with a geometric-Asian control variate, and pricing a whole option chain from one set of paths.
