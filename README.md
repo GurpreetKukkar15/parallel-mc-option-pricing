@@ -1,35 +1,56 @@
 # Parallel Monte Carlo Option Pricing (C + OpenMP)
 
-CSCI 596 final project, USC, Fall 2026.
+CSCI 596 final project, USC, Fall 2026. Gurpreet Kukkar.
 
 ## Problem
-An option's fair price is the discounted average of its payoff over all possible future stock prices. Many options have no closed-form price, so the price is estimated by simulating many random price paths and averaging. The simulation is naturally parallel because every path is independent.
+
+An option's fair price today depends on where the underlying will be at expiry, which nobody knows. Many real contracts, such as Asian options whose payoff depends on the average price along the way, have no exact formula. The practical method is Monte Carlo: simulate many random price paths, compute the payoff on each, average the payoffs and discount them to today. The error shrinks only as 1/sqrt(N), so an accurate premium needs millions of paths, which makes it a natural workload for parallel computing.
+
+For plain European calls and puts an exact formula exists (Black-Scholes). This project uses it only as an answer key, to validate the simulation on cases where the right answer is known before moving to harder contracts.
 
 ## Method
-- Price model: geometric Brownian motion, S_T = S0 * exp((r - sigma^2/2) T + sigma * sqrt(T) * Z).
-- European call and put: Monte Carlo price with standard error, validated against the Black-Scholes closed form and put-call parity.
-- Parallelization: OpenMP. Paths are split into fixed blocks, each with its own seed and partial sums, so results do not depend on the thread count.
-- Asian options (no simple closed form for the arithmetic average): priced with a geometric-Asian control variate.
-- Scaling measured on a laptop and on USC CARC.
+
+- Terminal price from geometric Brownian motion in one step: S_T = S0 * exp((r - sigma^2/2) T + sigma sqrt(T) Z), with Z from Box-Muller.
+- Premium = exp(-rT) * average payoff, with a standard error from the sum and sum of squares of the payoffs.
+- Validation: the simulated premium must lie within 3 standard errors of Black-Scholes, and satisfy put-call parity.
+- OpenMP: paths are cut into fixed blocks of 1,024. Each block has its own seed and its own partial sums, combined in a fixed order, so the result is identical at any thread count.
+- Scaling study (speedup and efficiency) on my laptop (10 cores) and on USC CARC.
+- Next: Asian options with a geometric-Asian control variate, and pricing a whole option chain from one set of paths.
 
 ## Expected results
-- Black-Scholes at S0=100, K=100, T=1, r=0.05, sigma=0.20: call 10.4506, put 5.5735.
-- Monte Carlo within 3 standard errors of Black-Scholes; error shrinking like 1/sqrt(N).
-- Speedup and efficiency table for increasing thread counts.
-- Measured variance reduction from the Asian control variate.
 
-## Status (updated as the project is built)
-| Step | Status |
-|------|--------|
-| Repo skeleton | done |
-| Black-Scholes (bs.c) | not built yet |
-| Random numbers (rng.c) | not built yet |
-| Serial Monte Carlo (mc_serial.c) | not built yet |
-| Convergence plot | not built yet |
-| OpenMP version (mc_omp.c) | not built yet |
-| Scaling study (laptop and CARC) | not built yet |
-| Asian options with control variate | not built yet |
-| Option chain and fast repricing | not built yet |
-| CUDA, MPI | not planned for the core; only if time allows |
+- Simulated premiums within a few standard errors of Black-Scholes (test case: call 10.4506, put 5.5735).
+- Error falling as 1/sqrt(N) on a log-log plot.
+- Speedup growing with thread count and then flattening.
+- Fewer paths needed for the same accuracy with the control variate (to be measured).
+
+## Measured so far
+
+Black-Scholes reference (`src/bs.c`), test case S0 = 100, K = 100, T = 1, r = 0.05, sigma = 0.20:
+
+| Quantity | Value |
+|---|---|
+| Call | 10.450584 |
+| Put | 5.573526 |
+| C - P | 4.877058 |
+| S - K e^(-rT) | 4.877058 |
+
+Put-call parity holds. Build and run: `gcc-16 -O2 -o /tmp/bs src/bs.c -lm && /tmp/bs` (tested with Homebrew gcc on macOS).
+
+## Status
+
+| Step | Item | Status |
+|---|---|---|
+| 0 | Repo skeleton | done |
+| 1 | `src/bs.c` Black-Scholes | done |
+| 2 | `src/rng.c` random numbers | not built yet |
+| 3 | `src/mc_serial.c` serial Monte Carlo | not built yet |
+| 4 | Convergence plot | not built yet |
+| 5 | `src/mc_omp.c` OpenMP version | not built yet |
+| 6 | Scaling study (laptop and CARC) | not built yet |
+| 7 | Asian options with control variate | not built yet |
+| 8 | Option chain and fast repricing | not built yet |
+| 9 | Final README, tests, fresh-clone check | not built yet |
+| - | CUDA, MPI | not planned for the core; only if time allows |
 
 Only measured results will be reported here.
