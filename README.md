@@ -62,6 +62,20 @@ Serial Monte Carlo (`src/mc_serial.c`), same test case, N = 100,000 paths, seed 
 
 Everything is within 3 standard errors. Simulated put-call parity holds within statistical error, not exactly. Build and run: `gcc-16 -O2 -o /tmp/mc src/mc_serial.c -lm && /tmp/mc [N] [seed]`.
 
+Convergence study (`scripts/convergence.sh`, `scripts/plot_convergence.py`): 100 seeds (1 to 100) at each of nine path counts from 1,000 to 10,000,000, same test case. The typical error (root-mean-square over the 100 seeds, against Black-Scholes) falls as 1/sqrt(N): the fitted log-log slope is -0.501 for the call and -0.507 for the put, against a theoretical -0.5. The typical error also matches the standard error the program reports (RMS error divided by mean reported SE is between 0.86 and 1.10 in all 18 rows, within the noise expected from 100 repeats).
+
+| N | RMS error, call | mean SE, call | RMS error, put | mean SE, put |
+|---|---|---|---|---|
+| 1,000 | 0.477 | 0.466 | 0.251 | 0.273 |
+| 10,000 | 0.135 | 0.147 | 0.0914 | 0.0864 |
+| 100,000 | 0.0424 | 0.0466 | 0.0276 | 0.0274 |
+| 1,000,000 | 0.0128 | 0.0147 | 0.00771 | 0.00866 |
+| 10,000,000 | 0.00469 | 0.00465 | 0.00235 | 0.00274 |
+
+![Monte Carlo error versus number of paths](results/figures/convergence.png)
+
+Raw runs are in `results/raw/convergence.csv`. Reproduce with `bash scripts/convergence.sh && python3 scripts/plot_convergence.py` (needs Python 3 with matplotlib).
+
 ## Status
 
 | Step | Item | Status |
@@ -70,7 +84,7 @@ Everything is within 3 standard errors. Simulated put-call parity holds within s
 | 1 | `src/bs.c` Black-Scholes | done |
 | 2 | `src/rng.c` random numbers | done |
 | 3 | `src/mc_serial.c` serial Monte Carlo | done |
-| 4 | Convergence plot | not built yet |
+| 4 | Convergence plot | done |
 | 5 | `src/mc_omp.c` OpenMP version | not built yet |
 | 6 | Scaling study (laptop and CARC) | not built yet |
 | 7 | Asian options with control variate | not built yet |
