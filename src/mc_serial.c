@@ -4,7 +4,7 @@
 #include <math.h>
 #include "rng.c"
 #include "bs.c"
-
+#include <string.h>
 #define BLOCK 1024
 
 /* The four running totals for one block of paths */
@@ -40,6 +40,7 @@ Partial run_block(uint64_t b, uint64_t N, uint64_t base_seed,
 int main(int argc, char **argv) {
     double S = 100.0, K = 100.0, r = 0.05, sigma = 0.20, T = 1.0;
     uint64_t N = 100000, seed = 12345;
+    int csv = argc > 3 && strcmp(argv[3], "csv") == 0;
     if (argc > 1) N    = strtoull(argv[1], NULL, 10);
     if (argc > 2) seed = strtoull(argv[2], NULL, 10);
     if (N < 1) {
@@ -82,6 +83,11 @@ int main(int argc, char **argv) {
     double diff_z  = (diff - diff_bs) / diff_se;
     int ok = fabs(call_z) < 3.0 && fabs(put_z) < 3.0 && fabs(diff_z) < 3.0;
 
+    if (csv) {
+        printf("%llu,%llu,%.8f,%.8f,%.8f,%.8f\n", (unsigned long long)N, (unsigned long long)seed,
+               call_price, call_se, put_price, put_se);
+        return 0;
+    }
     printf("N = %llu paths, %llu blocks\n", (unsigned long long)N, (unsigned long long)nblocks);
     printf("call = %.6f  SE = %.6f  BS = %.6f  z = %+.2f\n", call_price, call_se, call_bs, call_z);
     printf("put  = %.6f  SE = %.6f  BS = %.6f  z = %+.2f\n", put_price, put_se, put_bs, put_z);
