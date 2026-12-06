@@ -25,7 +25,7 @@ double normal(uint64_t *state) {
 
 /* Starting state for block number `block`: scrambled so block streams start far apart */
 uint64_t block_seed(uint64_t base_seed, uint64_t block) {
-    uint64_t s = base_seed + block;
+    uint64_t s = base_seed + (block << 32);
     return splitmix64_next(&s);
 }
 

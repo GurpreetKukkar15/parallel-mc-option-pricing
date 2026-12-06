@@ -28,6 +28,7 @@ $$\text{premium} = e^{-rT}\cdot m \qquad \mathrm{SE} = e^{-rT}\cdot\sqrt{\frac{q
 
 - Validation: the simulated premium must lie within 3 standard errors of Black-Scholes and satisfy put-call parity within statistical error.
 - OpenMP: paths are cut into fixed blocks of 1,024. Each block has its own seed and its own partial sums, combined in a fixed order, so the result is identical at any thread count.
+- Seeds: block `b` starts from the scrambled value of `base_seed + 2^32 * b`, so two different (base seed, block) pairs never share a seed as long as the base seed is below 2^32. The program rejects larger seeds. Use well-separated base seeds for repeated runs.
 - Scaling study (speedup and efficiency) on my laptop (10 cores) and on USC CARC.
 - Next: Asian options with a geometric-Asian control variate, and pricing a whole option chain from one set of paths.
 

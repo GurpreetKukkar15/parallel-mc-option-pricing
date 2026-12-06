@@ -46,6 +46,10 @@ int main(int argc, char **argv) {
         fprintf(stderr, "usage: %s [N paths >= 1] [seed]\n", argv[0]);
         return 2;
     }
+    if (seed >= 4294967296ULL) {
+        fprintf(stderr, "seed must be below 2^32 (4294967296)\n");
+        return 2;
+    }
     uint64_t nblocks = (N + BLOCK - 1) / BLOCK;
     Partial g = {0.0, 0.0, 0.0, 0.0};
     for (uint64_t b = 0; b < nblocks; b++) {
