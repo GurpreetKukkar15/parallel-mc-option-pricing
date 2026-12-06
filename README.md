@@ -26,7 +26,7 @@ The premium is the discounted mean payoff, and the standard error comes from the
 
 $$\text{premium} = e^{-rT}\cdot m \qquad \mathrm{SE} = e^{-rT}\cdot\sqrt{\frac{q-m^{2}}{N}}$$
 
-- Validation: the simulated premium must lie within 3 standard errors of Black-Scholes and satisfy put-call parity.
+- Validation: the simulated premium must lie within 3 standard errors of Black-Scholes and satisfy put-call parity within statistical error.
 - OpenMP: paths are cut into fixed blocks of 1,024. Each block has its own seed and its own partial sums, combined in a fixed order, so the result is identical at any thread count.
 - Scaling study (speedup and efficiency) on my laptop (10 cores) and on USC CARC.
 - Next: Asian options with a geometric-Asian control variate, and pricing a whole option chain from one set of paths.
@@ -49,7 +49,17 @@ Black-Scholes reference (`src/bs.c`), test case S0 = 100, K = 100, T = 1, r = 0.
 | C - P | 4.877058 |
 | S - K e^(-rT) | 4.877058 |
 
-Put-call parity holds. Build and run: `gcc-16 -O2 -o /tmp/bs src/bs.c -lm && /tmp/bs` (tested with Homebrew gcc on macOS).
+Put-call parity holds exactly for the formula. Build and run: `gcc-16 -O2 -DBS_TEST -o /tmp/bs src/bs.c -lm && /tmp/bs` (tested with Homebrew gcc on macOS).
+
+Serial Monte Carlo (`src/mc_serial.c`), same test case, N = 100,000 paths, seed 12345:
+
+| Quantity | Simulated | SE | Black-Scholes | z |
+|---|---|---|---|---|
+| Call | 10.481135 | 0.046662 | 10.450584 | +0.65 |
+| Put | 5.577848 | 0.027447 | 5.573526 | +0.16 |
+| C - P | 4.903286 | 0.064030 | 4.877058 | +0.41 |
+
+Everything is within 3 standard errors. Simulated put-call parity holds within statistical error, not exactly. Build and run: `gcc-16 -O2 -o /tmp/mc src/mc_serial.c -lm && /tmp/mc [N] [seed]`.
 
 ## Status
 
@@ -57,8 +67,8 @@ Put-call parity holds. Build and run: `gcc-16 -O2 -o /tmp/bs src/bs.c -lm && /tm
 |---|---|---|
 | 0 | Repo skeleton | done |
 | 1 | `src/bs.c` Black-Scholes | done |
-| 2 | `src/rng.c` random numbers | not built yet |
-| 3 | `src/mc_serial.c` serial Monte Carlo | not built yet |
+| 2 | `src/rng.c` random numbers | done |
+| 3 | `src/mc_serial.c` serial Monte Carlo | done |
 | 4 | Convergence plot | not built yet |
 | 5 | `src/mc_omp.c` OpenMP version | not built yet |
 | 6 | Scaling study (laptop and CARC) | not built yet |
