@@ -29,7 +29,7 @@ $$\text{premium} = e^{-rT}\cdot m \qquad \mathrm{SE} = e^{-rT}\cdot\sqrt{\frac{q
 - Validation: the simulated premium must lie within 3 standard errors of Black-Scholes and satisfy put-call parity within statistical error.
 - OpenMP: paths are cut into fixed blocks of 1,024. Each block has its own seed and its own partial sums, combined in a fixed order, so the result is identical at any thread count.
 - Seeds: block `b` starts from the scrambled value of `base_seed + 2^32 * b`, so two different (base seed, block) pairs never share a seed as long as the base seed is below 2^32. The program rejects larger seeds. Use well-separated base seeds for repeated runs.
-- Scaling study (speedup and efficiency) on my laptop (10 cores) and on USC CARC.
+- Scaling study (speedup and efficiency) on my laptop (10 cores: 4 fast and 6 efficiency) and on USC CARC.
 - Next: Asian options with a geometric-Asian control variate, and pricing a whole option chain from one set of paths.
 
 ## Expected results
@@ -76,6 +76,27 @@ Convergence study (`scripts/convergence.sh`, `scripts/plot_convergence.py`): 100
 
 Raw runs are in `results/raw/convergence.csv`. Reproduce with `bash scripts/convergence.sh && python3 scripts/plot_convergence.py` (needs Python 3 with matplotlib).
 
+OpenMP version (`src/mc_omp.c`): the block loop runs with `#pragma omp parallel for`, each block writes its own partial sums, and the sums are added in block order afterwards. The printed result is identical to the serial program, digit for digit, at 1, 4 and 10 threads for N = 1,000,000 and N = 50,000,000. Build and run: `gcc-16 -O2 -fopenmp -o /tmp/mc_omp src/mc_omp.c -lm && OMP_NUM_THREADS=4 /tmp/mc_omp [N] [seed]`. Timing of the parallel loop (wall clock) is printed to stderr.
+
+Scaling on my laptop (`scripts/scaling.sh`, `scripts/plot_scaling.py`): N = 100,000,000 paths, seed 1, 5 runs per thread count, median time. MacBook Air with an Apple M5 (10 threads: 4 fast cores and 6 efficiency cores, no fan), plugged in, gcc-16 with `-O2 -fopenmp`, OpenMP default schedule (no schedule clause). A first sweep was discarded because the laptop was at 3% battery and the runs at 8 to 10 threads were slow and erratic; the sweep below is a rerun with the repeats interleaved across thread counts and a 2 second pause between runs.
+
+| Threads | Median time (s) | Speedup | Efficiency |
+|---|---|---|---|
+| 1 | 1.996 | 1.00 | 1.00 |
+| 2 | 1.033 | 1.93 | 0.97 |
+| 3 | 0.701 | 2.85 | 0.95 |
+| 4 | 0.562 | 3.55 | 0.89 |
+| 5 | 0.485 | 4.11 | 0.82 |
+| 6 | 0.431 | 4.63 | 0.77 |
+| 7 | 0.387 | 5.15 | 0.74 |
+| 8 | 0.355 | 5.63 | 0.70 |
+| 9 | 0.328 | 6.08 | 0.68 |
+| 10 | 0.329 | 6.07 | 0.61 |
+
+![Speedup and efficiency versus threads on the laptop](results/figures/scaling_mac.png)
+
+Speedup is close to linear up to 4 threads (3.55) and then grows more slowly, reaching about 6.1 at 9 and 10 threads. This is consistent with the chip having 4 fast and 6 slower cores, but I have not separated that effect from other causes. Raw timings are in `results/raw/scaling_mac.csv`. Reproduce with `bash scripts/scaling.sh 100000000 5 mac 10 && python3 scripts/plot_scaling.py mac`. The CARC runs have not been done yet.
+
 ## Status
 
 | Step | Item | Status |
@@ -85,8 +106,8 @@ Raw runs are in `results/raw/convergence.csv`. Reproduce with `bash scripts/conv
 | 2 | `src/rng.c` random numbers | done |
 | 3 | `src/mc_serial.c` serial Monte Carlo | done |
 | 4 | Convergence plot | done |
-| 5 | `src/mc_omp.c` OpenMP version | not built yet |
-| 6 | Scaling study (laptop and CARC) | not built yet |
+| 5 | `src/mc_omp.c` OpenMP version | done |
+| 6 | Scaling study (laptop and CARC) | laptop done, CARC not yet run |
 | 7 | Asian options with control variate | not built yet |
 | 8 | Option chain and fast repricing | not built yet |
 | 9 | Final README, tests, fresh-clone check | not built yet |
