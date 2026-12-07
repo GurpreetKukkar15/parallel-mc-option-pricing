@@ -23,8 +23,8 @@ double normal(uint64_t *state) {
     return sqrt(-2.0 * log(u1)) * cos(two_pi * u2);
 }
 
-/* Starting state for block number `block`: scrambled so block streams start far apart */
-uint64_t block_seed(uint64_t base_seed, uint64_t block) {
+/* Starting state for block number "block": base_seed plus block shifted left 32 bits, then scrambled by one splitmix64 step. Different base seeds below 2^32 never share a block. */
+    uint64_t block_seed(uint64_t base_seed, uint64_t block) {
     uint64_t s = base_seed + (block << 32);
     return splitmix64_next(&s);
 }

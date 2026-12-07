@@ -60,13 +60,13 @@ int main(int argc, char **argv) {
         return 2;
     }
     
-    double t0 = omp_get_wtime();                 // <-- new line, before the pragma
+    double t0 = omp_get_wtime();                 
     #pragma omp parallel for
     for (uint64_t b = 0; b < nblocks; b++) {
         parts[b] = run_block(b, N, seed, S, K, r, sigma, T);
     }
-    double t1 = omp_get_wtime();                 // <-- new line, right after the loop's closing brace
-    fprintf(stderr, "threads=%d seconds=%.6f\n", omp_get_max_threads(), t1 - t0);   // <-- new line
+    double t1 = omp_get_wtime();                 
+    fprintf(stderr, "threads=%d seconds=%.6f\n", omp_get_max_threads(), t1 - t0);   
 
     Partial g = {0.0, 0.0, 0.0, 0.0};
 

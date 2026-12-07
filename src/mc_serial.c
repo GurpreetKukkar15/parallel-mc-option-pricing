@@ -95,5 +95,4 @@ int main(int argc, char **argv) {
     printf("%s\n", ok ? "PASS" : "FAIL");
     return ok ? 0 : 1;
     
-    return 0;
 }
