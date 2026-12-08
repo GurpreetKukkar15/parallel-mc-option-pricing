@@ -20,18 +20,20 @@ with open(path) as f:
         times.setdefault(int(row["threads"]), []).append(float(row["seconds"]))
 
 threads = sorted(times)
+best = [min(times[t]) for t in threads]
 median = [statistics.median(times[t]) for t in threads]
-speedup = [median[0] / m for m in median]
+speedup = [best[0] / b for b in best]
+speedup_med = [median[0] / m for m in median]
 efficiency = [s / t for s, t in zip(speedup, threads)]
 
-print("%7s %5s %10s %8s %10s" % ("threads", "runs", "median s", "speedup", "efficiency"))
+print("%7s %5s %9s %9s %9s %9s %10s" % ("threads", "runs", "best s", "median s", "S(best)", "S(med)", "E(best)"))
 for i, t in enumerate(threads):
-    print("%7d %5d %10.4f %8.2f %10.2f" % (t, len(times[t]), median[i], speedup[i], efficiency[i]))
-
+    print("%7d %5d %9.4f %9.4f %9.2f %9.2f %10.2f" % (t, len(times[t]), best[i], median[i], speedup[i], speedup_med[i], efficiency[i]))
 # Plot: speedup (left) and efficiency (right)
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
 
-ax1.plot(threads, speedup, "o-", label="measured")
+ax1.plot(threads, speedup, "o-", label="best of runs")
+ax1.plot(threads, speedup_med, "s:", alpha=0.5, label="median of runs")
 ax1.plot(threads, threads, "k--", label="ideal (speedup = threads)")
 ax1.set_xlabel("threads")
 ax1.set_ylabel("speedup (1-thread time / time)")
@@ -49,7 +51,7 @@ ax2.set_xticks(threads)
 ax2.set_ylim(0, 1.1)
 ax2.grid(True, alpha=0.3)
 
-fig.suptitle("Parallel Monte Carlo, scaling on %s (median of repeated runs)" % label)
+fig.suptitle("Parallel Monte Carlo, scaling on %s (best of repeated runs)" % label)
 fig.tight_layout()
 
 os.makedirs("results/figures", exist_ok=True)

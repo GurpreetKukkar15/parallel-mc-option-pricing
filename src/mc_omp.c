@@ -61,7 +61,7 @@ int main(int argc, char **argv) {
     }
     
     double t0 = omp_get_wtime();                 
-    #pragma omp parallel for
+    #pragma omp parallel for schedule(runtime)
     for (uint64_t b = 0; b < nblocks; b++) {
         parts[b] = run_block(b, N, seed, S, K, r, sigma, T);
     }
