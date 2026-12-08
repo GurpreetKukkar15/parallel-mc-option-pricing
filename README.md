@@ -178,6 +178,29 @@ Speedup is close to linear all the way to 64 threads: 60.25 at 64 threads (effic
 
 The drop at 15 and 16 threads seen in the 1 to 16 thread job above does not appear here (14.82 at 15 threads, 15.79 at 16). So that drop came from how the earlier job ran (16 CPUs allocated, 16 threads, shared node) and not from the program itself. I did not find out what exactly caused it. This run used only the static schedule. With 64 threads the program runs the 100,000,000-path case in 0.090 s, about 3.6 times faster than the laptop at 10 threads (0.33 s). Raw timings are in `results/raw/scaling_carc64.csv` and the job's output (node, CPU, compiler) in `results/raw/carc_15892385.out`. The timings came from `scripts/carc_scaling.sbatch` submitted with 64 CPUs per task (`sbatch --cpus-per-task=64 scripts/carc_scaling.sbatch`). Make the figure with `python3 scripts/plot_scaling.py carc64`.
 
+### Amdahl fit and accuracy per second (CARC whole node)
+
+`scripts/amdahl.py` uses the best-of-5 speedups from the 1 to 64 thread run above. Amdahl's law says S(p) = 1 / (s + (1 - s)/p), where s is the part of the run time that does not speed up; the script estimates s by least squares on (1/S - 1/p) = s (1 - 1/p) over p = 2 to 64.
+
+| Fit | s | Predicted S(64) | Measured S(64) |
+|---|---|---|---|
+| Thread counts 2 to 64 | 0.00079 | 60.97 | 60.25 |
+| Thread counts 2 to 16 only | 0.00067 | 61.42 | 60.25 |
+
+The fit on 2 to 16 threads alone predicts the 64-thread speedup 1.9% too high, so the scaling from 16 to 64 threads was predictable from the small runs. If the fit held beyond 64 threads, the ceiling 1/s would be about 1,270; I did not test beyond 64. As above, the timer covers only the parallel loop, so s is whatever keeps the loop from scaling perfectly, not literal serial code.
+
+![Amdahl fit and accuracy per second on a whole CARC node](results/figures/amdahl_carc64.png)
+
+Accuracy per second. The standard error is SE = sigma / sqrt(N), where sigma is the spread of the discounted call payoff on one path. I took sigma = 14.72 from the mean reported call SE at N = 10,000,000 in the convergence runs (100 seeds), and 54.3 ns per path from the best 1-thread time (5.431 s for 100,000,000 paths). Time to reach a target standard error of the call price, computed from those two numbers and the measured speedup (these times were not timed directly, and the 64-thread values at small N assume the speedup measured at N = 100,000,000 still holds):
+
+| Target SE | Paths needed | 1 thread (s) | 16 threads (s) | 64 threads (s) |
+|---|---|---|---|---|
+| 0.01 | 2.17e6 | 0.118 | 0.0075 | 0.0020 |
+| 0.001 | 2.17e8 | 11.8 | 0.745 | 0.195 |
+| 0.0003 | 2.41e9 | 131 | 8.28 | 2.17 |
+
+In one second of run time, 64 threads process about 60 times as many paths as 1 thread, but the standard error only falls from 0.00343 to 0.00044, a factor of 7.8. That is the 1/sqrt(N) law: a 60-fold speedup buys a bit less than 8-fold accuracy. Reproduce with `python3 scripts/amdahl.py`.
+
 ### Build and test
 
 ```
