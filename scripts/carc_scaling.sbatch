@@ -3,10 +3,10 @@
 #SBATCH --partition=main
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=8
+#SBATCH --cpus-per-task=16
 #SBATCH --mem=4G
-#SBATCH --time=00:15:00
-#SBATCH --output=carc_test_%j.out
+#SBATCH --time=00:20:00
+#SBATCH --output=carc_%j.out
 
 
 
@@ -19,4 +19,4 @@ hostname
 lscpu | grep -E "Model name|^CPU\(s\)|Thread|Socket"
 gcc --version | head -1
 
-PAUSE=0 bash scripts/scaling.sh 20000000 1 carctest
+PAUSE=0 bash scripts/scaling.sh 100000000 5 carc$SLURM_CPUS_PER_TASK
