@@ -1,0 +1,7 @@
+b09-20.hpc.usc.edu
+CPU(s):              64
+Thread(s) per core:  1
+Socket(s):           2
+Model name:          AMD EPYC 7513 32-Core Processor
+gcc (GCC) 13.3.0
+done: 321 lines in results/raw/scaling_carc64.csv
