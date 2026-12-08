@@ -56,9 +56,9 @@ Serial Monte Carlo (`src/mc_serial.c`), same test case, N = 100,000 paths, seed 
 
 | Quantity | Simulated | SE | Black-Scholes | z |
 |---|---|---|---|---|
-| Call | 10.481135 | 0.046662 | 10.450584 | +0.65 |
-| Put | 5.577848 | 0.027447 | 5.573526 | +0.16 |
-| C - P | 4.903286 | 0.064030 | 4.877058 | +0.41 |
+| Call | 10.498411 | 0.046842 | 10.450584 | +1.02 |
+| Put | 5.578604 | 0.027354 | 5.573526 | +0.19 |
+| C - P | 4.919807 | 0.064138 | 4.877058 | +0.67 |
 
 Everything is within 3 standard errors. Simulated put-call parity holds within statistical error, not exactly. Build and run: `gcc-16 -O2 -o /tmp/mc src/mc_serial.c -lm && /tmp/mc [N] [seed]`.
 
