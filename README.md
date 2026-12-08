@@ -6,7 +6,7 @@ CSCI 596 final project, USC, Fall 2026. Gurpreet Kukkar.
 
 An option's fair price today depends on where the underlying will be at expiry, which nobody knows. Many real contracts, such as Asian options whose payoff depends on the average price along the way, have no exact formula. The practical method is Monte Carlo: simulate many random price paths, compute the payoff on each, average the payoffs and discount them to today. The error shrinks only as 1/sqrt(N), so an accurate premium needs millions of paths, which makes it a natural workload for parallel computing.
 
-For plain European calls and puts an exact formula exists (Black-Scholes). This project uses it only as an answer key, to validate the simulation on cases where the right answer is known before moving to harder contracts.
+For plain European calls and puts an exact formula exists (Black-Scholes). This project uses it as an answer key, to validate the simulation on a case where the right answer is known.
 
 ## Method
 
@@ -30,16 +30,8 @@ $$\text{premium} = e^{-rT}\cdot m \qquad \mathrm{SE} = e^{-rT}\cdot\sqrt{\frac{q
 - OpenMP: paths are cut into fixed blocks of 1,024. Each block has its own seed and its own partial sums, combined in a fixed order, so the result is identical at any thread count.
 - Seeds: block `b` starts from the scrambled value of `base_seed + 2^32 * b`, so two different (base seed, block) pairs never share a seed as long as the base seed is below 2^32. The program rejects larger seeds. Use well-separated base seeds for repeated runs.
 - Scaling study (speedup and efficiency) on my laptop (10 cores: 4 fast and 6 efficiency) and on USC CARC.
-- Not built: Asian options with a control variate, and pricing a whole option chain from one set of paths (see Status).
 
-## Expected results
-
-- Simulated premiums within a few standard errors of Black-Scholes (test case: call 10.4506, put 5.5735).
-- Error falling as 1/sqrt(N) on a log-log plot.
-- Speedup growing with thread count and then flattening.
-- Identical output at every thread count and schedule.
-
-## Measured so far
+## Results
 
 Black-Scholes reference (`src/bs.c`), test case S0 = 100, K = 100, T = 1, r = 0.05, sigma = 0.20:
 
@@ -144,13 +136,37 @@ Some runs were disturbed. In 13 of the 80 runs, the time was within 6% of the 2-
 
 ![Speedup and efficiency versus threads on CARC](results/figures/scaling_carc16.png)
 
-Up to 14 threads the best-of-5 speedup is close to linear (12.79 at 14 threads, efficiency 0.91). At 15 and 16 threads it drops to 9.71 and 9.87, and the drop appears in every repeat that was not disturbed (0.55 to 0.65 s, against 0.43 s at 14 threads), so it is not noise from a single run. I do not know why. The speedup implies a non-parallel fraction (Karp-Flatt metric) of 0.001 to 0.007 for 2 to 14 threads and about 0.04 at 15 and 16 threads; a fixed serial fraction would not jump like that, so something other than serial code is involved. Raw timings are in `results/raw/scaling_carc16.csv`.
+Up to 14 threads the best-of-5 speedup is close to linear (12.79 at 14 threads, efficiency 0.91). At 15 and 16 threads it drops to 9.71 and 9.87, and the drop appears in every repeat that was not disturbed (0.55 to 0.65 s, against 0.43 s at 14 threads), so it is not noise from a single run. I do not know why. The speedup implies a non-parallel fraction (Karp-Flatt metric) of 0.001 to 0.007 for 2 to 14 threads and about 0.04 at 15 and 16 threads; a fixed serial fraction would not jump like that, so something other than serial code is involved (the whole-node run below does not show the drop). Raw timings are in `results/raw/scaling_carc16.csv`.
 
 One CARC core is slower than one laptop core on this program: 1 thread takes 5.44 s on CARC and 2.0 s on the laptop (the compilers also differ, gcc 13.3 against gcc-16, so this compares the two systems and not just the chips). The laptop with 10 threads (0.33 s) is faster than CARC with 14 threads (0.43 s).
 
 ### Static versus dynamic schedule on CARC (inconclusive)
 
 Job 15894223, same settings as above but on node a04-05 (the same CPU model), with `OMP_SCHEDULE=static` and then `OMP_SCHEDULE=dynamic,64` in one job (`scripts/carc_sched.sbatch`), 5 runs each, 1 to 16 threads. Up to 7 threads the two schedules and the first job agree (for example 4.0 at 4 threads for both). From 8 threads upward the runs were clearly disturbed: 48 of the 80 runs at 9 to 16 threads (both schedules together) took 0.65 to 0.78 s whatever the thread count. Best-of-5 speedups at 13 to 16 threads were 8.2, 8.7, 9.5 and 10.2 for static and 12.2, 11.8, 11.2 and 11.1 for dynamic,64, but the medians do not differ consistently (0.77, 0.72, 0.68, 0.59 s for static; 0.65, 0.74, 0.67, 0.73 s for dynamic), and each best-of-5 value rests on a single run. I draw no conclusion about whether dynamic scheduling helps at 15 and 16 threads. Raw timings are in `results/raw/scaling_carc16_static.csv` and `results/raw/scaling_carc16_dynamic.csv`.
+
+### Scaling on CARC (1 to 64 threads, whole node)
+
+Job 15892385 on USC CARC Discovery: node b09-20 (AMD EPYC 7513, 2 sockets, 64 CPUs, 1 thread per core), with all 64 CPUs of the node allocated to the job, gcc 13.3.0 with `-O2 -fopenmp`, default (static) schedule. N = 100,000,000 paths, seed 1, 5 runs per thread count for every thread count from 1 to 64. These are the same settings as job 15892384; the job's output file records the node, CPU and compiler but not the git commit.
+
+| Threads | Best time (s) | Median time (s) | Speedup (best) | Efficiency (best) | Speedup (median) |
+|---|---|---|---|---|---|
+| 1 | 5.431 | 5.440 | 1.00 | 1.00 | 1.00 |
+| 2 | 2.715 | 2.718 | 2.00 | 1.00 | 2.00 |
+| 4 | 1.360 | 1.361 | 3.99 | 1.00 | 4.00 |
+| 8 | 0.684 | 0.688 | 7.94 | 0.99 | 7.91 |
+| 16 | 0.344 | 0.345 | 15.79 | 0.99 | 15.75 |
+| 24 | 0.230 | 0.232 | 23.59 | 0.98 | 23.47 |
+| 32 | 0.175 | 0.175 | 31.10 | 0.97 | 31.02 |
+| 40 | 0.140 | 0.141 | 38.71 | 0.97 | 38.61 |
+| 48 | 0.117 | 0.118 | 46.50 | 0.97 | 46.28 |
+| 56 | 0.1015 | 0.1023 | 53.49 | 0.96 | 53.18 |
+| 64 | 0.0902 | 0.0928 | 60.25 | 0.94 | 58.63 |
+
+![Speedup and efficiency versus threads on a whole CARC node](results/figures/scaling_carc64.png)
+
+Speedup is close to linear all the way to 64 threads: 60.25 at 64 threads (efficiency 0.94) from the best of 5 runs, 58.63 from the median. Efficiency stays at or above 0.92 for every thread count from 2 to 64 (lowest: 0.92 at 61 and 62 threads). The runs were quiet: for 61 of 64 thread counts the slowest of the 5 runs was within 3% of the fastest, and the largest gap was 4.2% (13 threads). The implied non-parallel fraction (Karp-Flatt metric) is about 0.001 at 8, 32 and 64 threads. The timer covers only the parallel loop, so this is not literal serial code; it is whatever keeps the loop from scaling perfectly.
+
+The drop at 15 and 16 threads seen in the 1 to 16 thread job above does not appear here (14.82 at 15 threads, 15.79 at 16). So that drop came from how the earlier job ran (16 CPUs allocated, 16 threads, shared node) and not from the program itself. I did not find out what exactly caused it. This run used only the static schedule. With 64 threads the program runs the 100,000,000-path case in 0.090 s, about 3.6 times faster than the laptop at 10 threads (0.33 s). Raw timings are in `results/raw/scaling_carc64.csv` and the job's output (node, CPU, compiler) in `results/raw/carc_15892385.out`. The timings came from `scripts/carc_scaling.sbatch` submitted with 64 CPUs per task (`sbatch --cpus-per-task=64 scripts/carc_scaling.sbatch`). Make the figure with `python3 scripts/plot_scaling.py carc64`.
 
 ### Build and test
 
@@ -161,20 +177,8 @@ make clean
 make CC=gcc test          # on CARC: module load gcc/13.3.0 first
 ```
 
-## Status
+## Limitations
 
-| Item | Status |
-|---|---|
-| Black-Scholes, random numbers, serial and OpenMP programs | done |
-| Convergence study | done |
-| Laptop scaling, static and `dynamic,64` | done (the dynamic sweep has 4 runs per point) |
-| CARC scaling, 1 to 16 threads | done on shared nodes, noisy |
-| CARC run with 64 threads on a whole node | not run yet |
-| Identity test and Makefile | done |
-| Statistical test against Black-Scholes in `make test` | not done |
-| Amdahl and accuracy-per-second analysis | not done |
-| Fresh-clone check | not done |
-| Asian options with control variate; option chain | not built, not planned for this submission |
-| CUDA, MPI | not built |
-
-Only measured results will be reported here.
+- The 1 to 16 thread CARC runs were on shared nodes (`--exclusive` was not used) and some were disturbed; the 1 to 64 thread run used all 64 CPUs of one node but only the static schedule.
+- The laptop `dynamic,64` sweep has 4 runs per thread count, not 5.
+- Only European calls and puts with one-step geometric Brownian motion are priced.

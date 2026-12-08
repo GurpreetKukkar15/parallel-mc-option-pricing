@@ -20,6 +20,7 @@ with open(path) as f:
         times.setdefault(int(row["threads"]), []).append(float(row["seconds"]))
 
 threads = sorted(times)
+ticks = threads if len(threads) <= 16 else [t for t in threads if t == 1 or t % 8 == 0]
 best = [min(times[t]) for t in threads]
 median = [statistics.median(times[t]) for t in threads]
 speedup = [best[0] / b for b in best]
@@ -38,7 +39,7 @@ ax1.plot(threads, threads, "k--", label="ideal (speedup = threads)")
 ax1.set_xlabel("threads")
 ax1.set_ylabel("speedup (1-thread time / time)")
 ax1.set_title("Speedup")
-ax1.set_xticks(threads)
+ax1.set_xticks(ticks)
 ax1.grid(True, alpha=0.3)
 ax1.legend()
 
@@ -47,7 +48,7 @@ ax2.axhline(1.0, color="k", linestyle="--")
 ax2.set_xlabel("threads")
 ax2.set_ylabel("efficiency (speedup / threads)")
 ax2.set_title("Efficiency")
-ax2.set_xticks(threads)
+ax2.set_xticks(ticks)
 ax2.set_ylim(0, 1.1)
 ax2.grid(True, alpha=0.3)
 
