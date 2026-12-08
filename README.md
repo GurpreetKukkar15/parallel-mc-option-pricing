@@ -4,7 +4,7 @@ CSCI 596 final project, USC, Fall 2026. Gurpreet Kukkar.
 
 ## Problem
 
-An option's fair price today depends on where the underlying will be at expiry, which nobody knows. Many real contracts, such as Asian options whose payoff depends on the average price along the way, have no exact formula. The practical method is Monte Carlo: simulate many random price paths, compute the payoff on each, average the payoffs and discount them to today. The error shrinks only as 1/sqrt(N), so an accurate premium needs millions of paths, which makes it a natural workload for parallel computing.
+An option's fair price today depends on where the underlying will be at expiry, which nobody knows. Many real contracts have no exact formula. The practical method is Monte Carlo: simulate many random price paths, compute the payoff on each, average the payoffs and discount them to today. The error shrinks only as 1/sqrt(N), so an accurate premium needs millions of paths, which makes it a natural workload for parallel computing.
 
 For plain European calls and puts an exact formula exists (Black-Scholes). This project uses it as an answer key, to validate the simulation on a case where the right answer is known.
 
@@ -204,10 +204,10 @@ In one second of run time, 64 threads process about 60 times as many paths as 1 
 ### Build and test
 
 ```
-make                      # builds mc_serial and mc_omp (gcc-16 by default)
+make                      # builds mc_serial and mc_omp; uses gcc-16 if installed (Homebrew on macOS), otherwise gcc
 make test                 # the 216-case identity test, then the statistical test
 make clean
-make CC=gcc test          # on CARC: module load gcc/13.3.0 first
+make CC=gcc test          # pick the compiler explicitly; on CARC: module load gcc/13.3.0 first
 ```
 
 ## Limitations
