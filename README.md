@@ -68,6 +68,16 @@ Convergence study (`scripts/convergence.sh`, `scripts/plot_convergence.py`): 100
 
 Raw runs are in `results/raw/convergence.csv`. Reproduce with `bash scripts/convergence.sh && python3 scripts/plot_convergence.py` (needs Python 3 with matplotlib).
 
+Statistical test (`tests/test_statistical.sh`, part of `make test`): the serial program is run on 20 fixed seeds (1 to 20) with N = 100,000, and the z-scores it prints for the call, the put and the parity difference C - P are collected. The test fails if any single |z| is 3.5 or more, or if the mean z over the 20 seeds is more than 0.67 from zero (3 standard errors of a mean of 20 z-scores, 3/sqrt(20)). The seeds are fixed and the program is deterministic, so the result is the same on every run. Result:
+
+| Quantity | Mean z over 20 seeds | Largest \|z\| |
+|---|---|---|
+| Call | +0.08 | 2.58 |
+| Put | +0.02 | 2.91 |
+| C - P | +0.05 | 2.88 |
+
+To check that the test can fail, I edited the drift line of a scratch copy of `src/mc_serial.c`. Dropping the `- 0.5 * sigma * sigma` term gave mean z of about +27 for the call and the test failed. Adding 0.001 to the drift (call price high by about 1.4 standard errors) failed all three quantities. Adding 0.0003 (about 0.5 standard errors) passed, so at this N and seed count the test detects an average bias of roughly 0.7 standard errors or more, and nothing smaller.
+
 OpenMP version (`src/mc_omp.c`): the block loop runs with `#pragma omp parallel for`, each block writes its own partial sums, and the sums are added in block order afterwards. The loop uses `schedule(runtime)`, so the schedule is chosen with the `OMP_SCHEDULE` environment variable; if it is unset, the default is static. The printed result (to the 8 decimals the program prints) is identical to the serial program in an automated test of 216 cases: 6 path counts (1; 1,023; 1,024; 1,025; 100,000; 1,234,567) times 3 seeds (0; 12345; 4,294,967,295) times 4 thread counts (1, 2, 3, 8) times 3 schedules (`static`, `dynamic,64`, `guided,64`). To check that the test can fail, I made a copy of the program that skips the last block; all 216 comparisons failed. Manual checks at 1, 4 and 10 threads for N = 1,000,000 and N = 50,000,000 also matched. Build and run: `gcc-16 -O2 -fopenmp -o /tmp/mc_omp src/mc_omp.c -lm && OMP_NUM_THREADS=4 /tmp/mc_omp [N] [seed]`. Timing of the parallel loop (wall clock) is printed to stderr.
 
 Scaling on my laptop (`scripts/scaling.sh`, `scripts/plot_scaling.py`): N = 100,000,000 paths, seed 1, 5 runs per thread count, median time. MacBook Air with an Apple M5 (10 threads: 4 fast cores and 6 efficiency cores, no fan), plugged in, gcc-16 with `-O2 -fopenmp`, OpenMP default schedule (the loop had no schedule clause, which GCC treats as static). A first sweep was discarded because the laptop was at 3% battery and the runs at 8 to 10 threads were slow and erratic; the sweep below is a rerun with the repeats interleaved across thread counts and a 2 second pause between runs.
@@ -172,7 +182,7 @@ The drop at 15 and 16 threads seen in the 1 to 16 thread job above does not appe
 
 ```
 make                      # builds mc_serial and mc_omp (gcc-16 by default)
-make test                 # runs tests/test_identical.sh (the 216-case comparison)
+make test                 # the 216-case identity test, then the statistical test
 make clean
 make CC=gcc test          # on CARC: module load gcc/13.3.0 first
 ```

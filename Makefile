@@ -12,6 +12,7 @@ mc_omp: src/mc_omp.c src/rng.c src/bs.c
 
 test:
 	CC=$(CC) bash tests/test_identical.sh
+	CC=$(CC) bash tests/test_statistical.sh
 
 clean:
 	rm -f mc_serial mc_omp
