@@ -1,4 +1,4 @@
-CC = gcc-16
+CC := $(shell command -v gcc-16 >/dev/null 2>&1 && echo gcc-16 || echo gcc)
 CFLAGS = -O2 -Wall
 LDLIBS = -lm
 
