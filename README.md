@@ -30,14 +30,14 @@ $$\text{premium} = e^{-rT}\cdot m \qquad \mathrm{SE} = e^{-rT}\cdot\sqrt{\frac{q
 - OpenMP: paths are cut into fixed blocks of 1,024. Each block has its own seed and its own partial sums, combined in a fixed order, so the result is identical at any thread count.
 - Seeds: block `b` starts from the scrambled value of `base_seed + 2^32 * b`, so two different (base seed, block) pairs never share a seed as long as the base seed is below 2^32. The program rejects larger seeds. Use well-separated base seeds for repeated runs.
 - Scaling study (speedup and efficiency) on my laptop (10 cores: 4 fast and 6 efficiency) and on USC CARC.
-- Next: Asian options with a geometric-Asian control variate, and pricing a whole option chain from one set of paths.
+- Not built: Asian options with a control variate, and pricing a whole option chain from one set of paths (see Status).
 
 ## Expected results
 
 - Simulated premiums within a few standard errors of Black-Scholes (test case: call 10.4506, put 5.5735).
 - Error falling as 1/sqrt(N) on a log-log plot.
 - Speedup growing with thread count and then flattening.
-- Fewer paths needed for the same accuracy with the control variate (to be measured).
+- Identical output at every thread count and schedule.
 
 ## Measured so far
 
@@ -76,9 +76,9 @@ Convergence study (`scripts/convergence.sh`, `scripts/plot_convergence.py`): 100
 
 Raw runs are in `results/raw/convergence.csv`. Reproduce with `bash scripts/convergence.sh && python3 scripts/plot_convergence.py` (needs Python 3 with matplotlib).
 
-OpenMP version (`src/mc_omp.c`): the block loop runs with `#pragma omp parallel for`, each block writes its own partial sums, and the sums are added in block order afterwards. The printed result is identical to the serial program, digit for digit, at 1, 4 and 10 threads for N = 1,000,000 and N = 50,000,000. Build and run: `gcc-16 -O2 -fopenmp -o /tmp/mc_omp src/mc_omp.c -lm && OMP_NUM_THREADS=4 /tmp/mc_omp [N] [seed]`. Timing of the parallel loop (wall clock) is printed to stderr.
+OpenMP version (`src/mc_omp.c`): the block loop runs with `#pragma omp parallel for`, each block writes its own partial sums, and the sums are added in block order afterwards. The loop uses `schedule(runtime)`, so the schedule is chosen with the `OMP_SCHEDULE` environment variable; if it is unset, the default is static. The printed result (to the 8 decimals the program prints) is identical to the serial program in an automated test of 216 cases: 6 path counts (1; 1,023; 1,024; 1,025; 100,000; 1,234,567) times 3 seeds (0; 12345; 4,294,967,295) times 4 thread counts (1, 2, 3, 8) times 3 schedules (`static`, `dynamic,64`, `guided,64`). To check that the test can fail, I made a copy of the program that skips the last block; all 216 comparisons failed. Manual checks at 1, 4 and 10 threads for N = 1,000,000 and N = 50,000,000 also matched. Build and run: `gcc-16 -O2 -fopenmp -o /tmp/mc_omp src/mc_omp.c -lm && OMP_NUM_THREADS=4 /tmp/mc_omp [N] [seed]`. Timing of the parallel loop (wall clock) is printed to stderr.
 
-Scaling on my laptop (`scripts/scaling.sh`, `scripts/plot_scaling.py`): N = 100,000,000 paths, seed 1, 5 runs per thread count, median time. MacBook Air with an Apple M5 (10 threads: 4 fast cores and 6 efficiency cores, no fan), plugged in, gcc-16 with `-O2 -fopenmp`, OpenMP default schedule (no schedule clause). A first sweep was discarded because the laptop was at 3% battery and the runs at 8 to 10 threads were slow and erratic; the sweep below is a rerun with the repeats interleaved across thread counts and a 2 second pause between runs.
+Scaling on my laptop (`scripts/scaling.sh`, `scripts/plot_scaling.py`): N = 100,000,000 paths, seed 1, 5 runs per thread count, median time. MacBook Air with an Apple M5 (10 threads: 4 fast cores and 6 efficiency cores, no fan), plugged in, gcc-16 with `-O2 -fopenmp`, OpenMP default schedule (the loop had no schedule clause, which GCC treats as static). A first sweep was discarded because the laptop was at 3% battery and the runs at 8 to 10 threads were slow and erratic; the sweep below is a rerun with the repeats interleaved across thread counts and a 2 second pause between runs.
 
 | Threads | Median time (s) | Speedup | Efficiency |
 |---|---|---|---|
@@ -95,22 +95,86 @@ Scaling on my laptop (`scripts/scaling.sh`, `scripts/plot_scaling.py`): N = 100,
 
 ![Speedup and efficiency versus threads on the laptop](results/figures/scaling_mac.png)
 
-Speedup is close to linear up to 4 threads (3.55) and then grows more slowly, reaching about 6.1 at 9 and 10 threads. This is consistent with the chip having 4 fast and 6 slower cores, but I have not separated that effect from other causes. Raw timings are in `results/raw/scaling_mac.csv`. Reproduce with `bash scripts/scaling.sh 100000000 5 mac 10 && python3 scripts/plot_scaling.py mac`. The CARC runs have not been done yet.
+The figure shows the best of the runs (solid line) and the median (dotted line); the table above uses medians.
+
+Efficiency falls steadily from 0.97 at 2 threads to 0.61 at 10; there is no sharp break at 4 threads. Speedup reaches about 6.1 at 9 and 10 threads. The chip has 4 fast and 6 efficiency cores, but I did not measure which cores the threads ran on, so the cause of the decline is untested. Raw timings are in `results/raw/scaling_mac.csv`. Reproduce with `bash scripts/scaling.sh 100000000 5 mac 10 && python3 scripts/plot_scaling.py mac`.
+
+### Static versus dynamic schedule on the laptop
+
+Same setup, but with `OMP_SCHEDULE="dynamic,64"` (threads take 64 blocks at a time as they become free). This sweep was stopped early: it has 4 runs per thread count from 2 to 10 threads (5 at 1 thread), not 5. Median times:
+
+| Threads | Static (s) | Dynamic,64 (s) |
+|---|---|---|
+| 1 | 1.996 | 1.994 |
+| 2 | 1.033 | 1.038 |
+| 4 | 0.562 | 0.568 |
+| 6 | 0.431 | 0.433 |
+| 8 | 0.355 | 0.356 |
+| 9 | 0.328 | 0.330 |
+| 10 | 0.329 | 0.323 |
+
+![Dynamic,64 scaling on the laptop](results/figures/scaling_mac_dyn64.png)
+
+The two schedules are within 2% everywhere (speedup at 10 threads: 6.07 static, 6.18 dynamic). So the slower-than-linear laptop scaling is not caused by unequal shares of work under the static schedule. Raw timings are in `results/raw/scaling_mac_dyn64.csv`. Reproduce with `OMP_SCHEDULE="dynamic,64" bash scripts/scaling.sh 100000000 5 mac_dyn64 && python3 scripts/plot_scaling.py mac_dyn64`.
+
+### Scaling on CARC (1 to 16 threads)
+
+Job 15892384 on USC CARC Discovery: partition `main`, 1 task with 16 CPUs and 4 GB, on node a01-19 (AMD EPYC 7513, 32 cores per socket, 2 sockets, 64 CPUs, 1 thread per core), gcc 13.3.0 with `-O2 -fopenmp`, default (static) schedule. N = 100,000,000 paths, seed 1, 5 runs per thread count, no pause between runs. The node was shared with other users' jobs (`--exclusive` was not used).
+
+Some runs were disturbed. In 13 of the 80 runs, the time was within 6% of the 2-thread time although 3 to 15 threads were used (in repeat 5, every run from 3 to 11 threads took 2.5 to 2.8 s). I did not find the cause; other jobs on the shared node are my guess, not something I verified. Because disturbance can only add time, the table uses the best of the 5 runs for speedup and efficiency, and also lists the median. The median is not reliable at 9, 10, 11 and 14 threads.
+
+| Threads | Best time (s) | Median time (s) | Speedup (best) | Efficiency (best) | Speedup (median) |
+|---|---|---|---|---|---|
+| 1 | 5.437 | 5.443 | 1.00 | 1.00 | 1.00 |
+| 2 | 2.725 | 2.729 | 2.00 | 1.00 | 1.99 |
+| 3 | 1.819 | 1.839 | 2.99 | 1.00 | 2.96 |
+| 4 | 1.363 | 1.372 | 3.99 | 1.00 | 3.97 |
+| 5 | 1.108 | 1.141 | 4.91 | 0.98 | 4.77 |
+| 6 | 0.924 | 0.934 | 5.88 | 0.98 | 5.83 |
+| 7 | 0.792 | 0.799 | 6.87 | 0.98 | 6.81 |
+| 8 | 0.705 | 0.713 | 7.71 | 0.96 | 7.64 |
+| 9 | 0.629 | 0.945 | 8.65 | 0.96 | 5.76 |
+| 10 | 0.570 | 1.059 | 9.53 | 0.95 | 5.14 |
+| 11 | 0.517 | 0.758 | 10.52 | 0.96 | 7.18 |
+| 12 | 0.481 | 0.486 | 11.30 | 0.94 | 11.19 |
+| 13 | 0.446 | 0.448 | 12.19 | 0.94 | 12.14 |
+| 14 | 0.425 | 0.534 | 12.79 | 0.91 | 10.20 |
+| 15 | 0.560 | 0.576 | 9.71 | 0.65 | 9.46 |
+| 16 | 0.551 | 0.567 | 9.87 | 0.62 | 9.61 |
+
+![Speedup and efficiency versus threads on CARC](results/figures/scaling_carc16.png)
+
+Up to 14 threads the best-of-5 speedup is close to linear (12.79 at 14 threads, efficiency 0.91). At 15 and 16 threads it drops to 9.71 and 9.87, and the drop appears in every repeat that was not disturbed (0.55 to 0.65 s, against 0.43 s at 14 threads), so it is not noise from a single run. I do not know why. The speedup implies a non-parallel fraction (Karp-Flatt metric) of 0.001 to 0.007 for 2 to 14 threads and about 0.04 at 15 and 16 threads; a fixed serial fraction would not jump like that, so something other than serial code is involved. Raw timings are in `results/raw/scaling_carc16.csv`.
+
+One CARC core is slower than one laptop core on this program: 1 thread takes 5.44 s on CARC and 2.0 s on the laptop (the compilers also differ, gcc 13.3 against gcc-16, so this compares the two systems and not just the chips). The laptop with 10 threads (0.33 s) is faster than CARC with 14 threads (0.43 s).
+
+### Static versus dynamic schedule on CARC (inconclusive)
+
+Job 15894223, same settings as above but on node a04-05 (the same CPU model), with `OMP_SCHEDULE=static` and then `OMP_SCHEDULE=dynamic,64` in one job (`scripts/carc_sched.sbatch`), 5 runs each, 1 to 16 threads. Up to 7 threads the two schedules and the first job agree (for example 4.0 at 4 threads for both). From 8 threads upward the runs were clearly disturbed: 48 of the 80 runs at 9 to 16 threads (both schedules together) took 0.65 to 0.78 s whatever the thread count. Best-of-5 speedups at 13 to 16 threads were 8.2, 8.7, 9.5 and 10.2 for static and 12.2, 11.8, 11.2 and 11.1 for dynamic,64, but the medians do not differ consistently (0.77, 0.72, 0.68, 0.59 s for static; 0.65, 0.74, 0.67, 0.73 s for dynamic), and each best-of-5 value rests on a single run. I draw no conclusion about whether dynamic scheduling helps at 15 and 16 threads. Raw timings are in `results/raw/scaling_carc16_static.csv` and `results/raw/scaling_carc16_dynamic.csv`.
+
+### Build and test
+
+```
+make                      # builds mc_serial and mc_omp (gcc-16 by default)
+make test                 # runs tests/test_identical.sh (the 216-case comparison)
+make clean
+make CC=gcc test          # on CARC: module load gcc/13.3.0 first
+```
 
 ## Status
 
-| Step | Item | Status |
-|---|---|---|
-| 0 | Repo skeleton | done |
-| 1 | `src/bs.c` Black-Scholes | done |
-| 2 | `src/rng.c` random numbers | done |
-| 3 | `src/mc_serial.c` serial Monte Carlo | done |
-| 4 | Convergence plot | done |
-| 5 | `src/mc_omp.c` OpenMP version | done |
-| 6 | Scaling study (laptop and CARC) | laptop done, CARC not yet run |
-| 7 | Asian options with control variate | not built yet |
-| 8 | Option chain and fast repricing | not built yet |
-| 9 | Final README, tests, fresh-clone check | not built yet |
-| - | CUDA, MPI | not planned for the core; only if time allows |
+| Item | Status |
+|---|---|
+| Black-Scholes, random numbers, serial and OpenMP programs | done |
+| Convergence study | done |
+| Laptop scaling, static and `dynamic,64` | done (the dynamic sweep has 4 runs per point) |
+| CARC scaling, 1 to 16 threads | done on shared nodes, noisy |
+| CARC run with 64 threads on a whole node | not run yet |
+| Identity test and Makefile | done |
+| Statistical test against Black-Scholes in `make test` | not done |
+| Amdahl and accuracy-per-second analysis | not done |
+| Fresh-clone check | not done |
+| Asian options with control variate; option chain | not built, not planned for this submission |
+| CUDA, MPI | not built |
 
 Only measured results will be reported here.
